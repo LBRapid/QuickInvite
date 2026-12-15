@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="78%">
+      <stop offset="0" stop-color="#2e2318"/>
+      <stop offset="1" stop-color="#0a0806"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#ffe394"/>
+      <stop offset="0.5" stop-color="#d49a33"/>
+      <stop offset="1" stop-color="#8a5a16"/>
+    </linearGradient>
+    <radialGradient id="map" cx="42%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#3a6b53"/>
+      <stop offset="1" stop-color="#132a24"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="50%">
+      <stop offset="0.72" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.55"/>
+    </radialGradient>
+    <linearGradient id="tab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#221c26"/>
+      <stop offset="1" stop-color="#0d0b10"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fe06a"/>
+      <stop offset="1" stop-color="#1f8a2c"/>
+    </linearGradient>
+    <clipPath id="mapClip"><circle cx="640" cy="470" r="262"/></clipPath>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="14"/>
+      <feOffset dx="0" dy="12" result="b"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.7"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <g transform="translate(512 512) scale(1.12) translate(-518 -495)">
+
+  <!-- Minimap -->
+  <g filter="url(#shadow)">
+    <circle cx="640" cy="470" r="276" fill="url(#gold)"/>
+  </g>
+  <circle cx="640" cy="470" r="262" fill="url(#map)"/>
+  <g clip-path="url(#mapClip)">
+    <!-- terrain -->
+    <path d="M380 380 C470 330 520 420 600 380 C680 340 700 260 820 290 L900 200 L380 200 Z" fill="#2c5643" opacity="0.8"/>
+    <path d="M430 620 C520 560 600 640 690 590 C770 545 830 600 920 560 L920 760 L430 760 Z" fill="#24493a" opacity="0.9"/>
+    <ellipse cx="760" cy="470" rx="90" ry="55" fill="#457a5c" opacity="0.55"/>
+    <path d="M360 520 C450 500 520 470 610 488 C700 506 760 430 920 420" fill="none" stroke="#2f6d8f" stroke-width="16" stroke-linecap="round" opacity="0.85"/>
+    <circle cx="640" cy="470" r="262" fill="url(#vignette)"/>
+    <!-- online friends: class-colored dots -->
+    <g stroke="#0b0906" stroke-width="6">
+      <circle cx="560" cy="330" r="17" fill="#3fc7eb"/>
+      <circle cx="700" cy="360" r="17" fill="#ff7c0a"/>
+      <circle cx="790" cy="560" r="17" fill="#f48cba"/>
+      <circle cx="660" cy="600" r="17" fill="#aad372"/>
+      <circle cx="820" cy="400" r="17" fill="#ffffff"/>
+    </g>
+    <!-- you: gold arrow in the center -->
+    <path d="M640 438 L664 500 L640 486 L616 500 Z" fill="#ffd34d" stroke="#0b0906" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+  <!-- inner rim line -->
+  <circle cx="640" cy="470" r="262" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="5"/>
+
+  <!-- The tab, attached to the minimap's bottom-left edge -->
+  <g filter="url(#shadow)">
+    <rect x="120" y="450" width="320" height="320" rx="30" fill="url(#gold)"/>
+  </g>
+  <rect x="134" y="464" width="292" height="292" rx="20" fill="url(#tab)"/>
+
+  <!-- Group glyph: two people -->
+  <g>
+    <!-- back person -->
+    <circle cx="322" cy="568" r="40" fill="#9c8d72"/>
+    <path d="M246 702 C246 640 282 616 322 616 C362 616 398 640 398 702 Z" fill="#9c8d72"/>
+    <!-- front person -->
+    <circle cx="250" cy="590" r="50" fill="#f3e8cf" stroke="#14111a" stroke-width="8"/>
+    <path d="M156 736 C156 664 198 640 250 640 C302 640 344 664 344 736 Z" fill="#f3e8cf" stroke="#14111a" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Invite badge -->
+  <circle cx="396" cy="726" r="70" fill="#0b0906"/>
+  <circle cx="396" cy="726" r="58" fill="url(#badge)"/>
+  <path d="M396 690 V762 M360 726 H432" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
+  </g>
+</svg>
