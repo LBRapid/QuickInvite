@@ -5,22 +5,32 @@
 --   Hover the button        show who's online
 --   Left-click the button   keep the list open (Esc or click again closes it)
 --   Right-click the button  open the Social window
---   Drag the button         move it (it starts on the minimap's bottom-left edge)
+--   Drag the button         move it
 --   In the list: left-click invites, right-click whispers
 --
---   /qi          open or close the list
---   /qi reset    put the button back in its default spot
---   /qi hide     hide the button (/qi show brings it back)
+-- Two looks (/qi style):
+--   tab     a tiny square attached to the outside of a minimap edge; drag
+--           slides it along the edges (default: left edge, bottom)
+--   button  a classic round minimap button that drags around the rim
+--
+--   /qi              open or close the list
+--   /qi style tab|button
+--   /qi reset        put the button back in its default spot
+--   /qi hide         hide the button (/qi show brings it back)
 
 local ADDON_NAME, ns = ...
 
 local DEFAULTS = {
-    x      = nil,   -- button offset from the minimap's center; nil = default spot
-    y      = nil,
+    style  = "tab",   -- "tab" or "button"
+    edge   = "LEFT",  -- tab: which minimap edge it's attached to
+    offset = 0,       -- tab: distance along that edge from its bottom/left end
+    angle  = 225,     -- button: degrees around the minimap (0 = right, 90 = top)
     hidden = false,
 }
 
-local BUTTON_SIZE  = 18
+local TAB_SIZE     = 18
+local ROUND_SIZE   = 31
+local ROUND_RADIUS = 5      -- round button: how far its center sits outside the rim
 local ROW_HEIGHT   = 16
 local MAX_ROWS     = 24     -- rows on screen at once; the mouse wheel scrolls the rest
 local PANEL_WIDTH  = 280
@@ -46,7 +56,8 @@ local COLOR = {
 }
 
 local db
-local button, panel
+local button, panel   -- button: whichever launcher (tab or round) is in use
+local launchers = {}  -- launchers.tab, launchers.button
 local rows = {}
 local entries = {}
 local scroll = 0
@@ -397,7 +408,7 @@ local refreshQueued = false
 
 local function UpdateCount()
     local _, online = BuildEntries()
-    button.count:SetText(online > 0 and online or "")
+    for _, f in pairs(launchers) do f.count:SetText(online > 0 and online or "") end
 end
 
 local function QueueRefresh()
@@ -419,18 +430,6 @@ local function Backdrop(f)
     f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
     f:SetBackdropColor(unpack(COLOR.bg))
     f:SetBackdropBorderColor(unpack(COLOR.border))
-end
-
-local function PlaceButton()
-    button:ClearAllPoints()
-    local x, y = db.x, db.y
-    if not x or not y then
-        -- Default: on the minimap's left edge, in the bottom-left corner.
-        x = -(Minimap:GetWidth() / 2) + BUTTON_SIZE / 2 + 2
-        y = -(Minimap:GetHeight() / 2) + BUTTON_SIZE / 2 + 2
-    end
-    button:SetPoint("CENTER", Minimap, "CENTER", x, y)
-    button:SetShown(not db.hidden)
 end
 
 local function CreateRow(i)
@@ -514,37 +513,116 @@ local function CreatePanel()
     if UISpecialFrames then table.insert(UISpecialFrames, "QuickInvitePanel") end
 end
 
-local function CreateButton()
-    button = CreateFrame("Button", "QuickInviteButton", Minimap, "BackdropTemplate")
-    button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-    button:SetFrameStrata("MEDIUM")
-    button:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)
-    button:SetMovable(true)
-    button:SetClampedToScreen(true)
-    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    button:RegisterForDrag("LeftButton")
-    Backdrop(button)
+---------------------------------------------------------------------------
+-- The launcher: a square tab on a minimap edge, or a round minimap button
+---------------------------------------------------------------------------
 
-    local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", 2, -2)
-    icon:SetPoint("BOTTOMRIGHT", -2, 2)
-    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ICON_ATLAS) then
-        icon:SetAtlas(ICON_ATLAS)
+local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+
+-- Tab: flush against the outside of one minimap edge, `offset` along it.
+local function PlaceTab(f)
+    local edge = db.edge
+    local along = (edge == "TOP" or edge == "BOTTOM") and Minimap:GetWidth() or Minimap:GetHeight()
+    local off = Clamp(db.offset or 0, 0, math.max(0, along - TAB_SIZE))
+    f:ClearAllPoints()
+    if edge == "RIGHT" then
+        f:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMRIGHT", 0, off)
+    elseif edge == "TOP" then
+        f:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", off, 0)
+    elseif edge == "BOTTOM" then
+        f:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", off, 0)
     else
-        icon:SetTexture(ICON_FILE)
+        f:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMLEFT", 0, off)
     end
+end
 
-    button.count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-    button.count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 3, -3)
+-- Round button: on the rim at `angle`. UI addons with a square minimap
+-- report it through GetMinimapShape(); then the button follows the sides.
+local function PlaceRound(f)
+    local rad = math.rad(db.angle or DEFAULTS.angle)
+    local x, y = math.cos(rad), math.sin(rad)
+    local w = Minimap:GetWidth() / 2 + ROUND_RADIUS
+    local h = Minimap:GetHeight() / 2 + ROUND_RADIUS
+    if GetMinimapShape and GetMinimapShape() == "SQUARE" then
+        x = Clamp(x * math.sqrt(2) * w, -w, w)
+        y = Clamp(y * math.sqrt(2) * h, -h, h)
+    else
+        x, y = x * w, y * h
+    end
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", Minimap, "CENTER", x, y)
+end
 
-    button:SetScript("OnEnter", function(self)
-        self:SetBackdropBorderColor(unpack(COLOR.hover))
+local function PlaceButton()
+    for _, f in pairs(launchers) do f:Hide() end
+    if db.style ~= "button" then db.style = "tab" end
+    button = launchers[db.style]
+    if db.style == "button" then PlaceRound(button) else PlaceTab(button) end
+    button:SetShown(not db.hidden)
+end
+
+-- The cursor in the minimap's own coordinates.
+local function CursorOnMinimap()
+    local x, y = GetCursorPosition()
+    local s = Minimap:GetEffectiveScale()
+    return x / s, y / s
+end
+
+-- While dragging the tab: snap to the nearest minimap edge and slide along it.
+local function DragTab(self)
+    local cx, cy = CursorOnMinimap()
+    local l, b = Minimap:GetLeft(), Minimap:GetBottom()
+    if not (l and b) then return end
+    local w, h = Minimap:GetWidth(), Minimap:GetHeight()
+    local dist = {
+        LEFT = math.abs(cx - l), RIGHT = math.abs(cx - (l + w)),
+        BOTTOM = math.abs(cy - b), TOP = math.abs(cy - (b + h)),
+    }
+    local edge, best = "LEFT", math.huge
+    for _, e in ipairs({ "LEFT", "RIGHT", "BOTTOM", "TOP" }) do
+        if dist[e] < best then edge, best = e, dist[e] end
+    end
+    db.edge = edge
+    if edge == "LEFT" or edge == "RIGHT" then
+        db.offset = Clamp(cy - b - TAB_SIZE / 2, 0, h - TAB_SIZE)
+    else
+        db.offset = Clamp(cx - l - TAB_SIZE / 2, 0, w - TAB_SIZE)
+    end
+    PlaceTab(self)
+end
+
+-- While dragging the round button: follow the cursor around the rim.
+local function DragRound(self)
+    local cx, cy = CursorOnMinimap()
+    local mx, my = Minimap:GetCenter()
+    if not mx then return end
+    db.angle = math.deg(math.atan2(cy - my, cx - mx)) % 360
+    PlaceRound(self)
+end
+
+local function SetIcon(tex)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ICON_ATLAS) then
+        tex:SetAtlas(ICON_ATLAS)
+    else
+        tex:SetTexture(ICON_FILE)
+    end
+end
+
+-- Hover, click and drag behave the same for both looks.
+local function Wire(f, drag, onEnter, onLeave)
+    f:SetFrameStrata("MEDIUM")
+    f:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)
+    f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnEnter", function(self)
+        if self.dragging then return end
+        if onEnter then onEnter(self) end
         OpenPanel()
     end)
-    button:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(unpack(COLOR.border))
+    f:SetScript("OnLeave", function(self)
+        if onLeave then onLeave(self) end
     end)
-    button:SetScript("OnClick", function(_, mouse)
+    f:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then
             panel:Hide()
             Call(ToggleFriendsFrame)
@@ -552,24 +630,64 @@ local function CreateButton()
             TogglePinned()
         end
     end)
-    button:SetScript("OnDragStart", function(self)
+    f:SetScript("OnDragStart", function(self)
+        self.dragging = true
         panel:Hide()
-        self:StartMoving()
+        self:SetScript("OnUpdate", drag)
     end)
-    button:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        if self.SetUserPlaced then self:SetUserPlaced(false) end
-        -- The button is a child of the minimap, so both centers are in the
-        -- same scale and the difference is the offset to save.
-        local bx, by = self:GetCenter()
-        local mx, my = Minimap:GetCenter()
-        if bx and mx then
-            db.x, db.y = bx - mx, by - my
-        end
-        PlaceButton()
+    f:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+        self.dragging = false
     end)
+end
 
-    PlaceButton()
+local function CreateTab()
+    local f = CreateFrame("Button", "QuickInviteTab", Minimap, "BackdropTemplate")
+    f:SetSize(TAB_SIZE, TAB_SIZE)
+    Backdrop(f)
+
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    SetIcon(icon)
+
+    f.count = f:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    f.count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 3, -3)
+
+    Wire(f, DragTab,
+        function(self) self:SetBackdropBorderColor(unpack(COLOR.hover)) end,
+        function(self) self:SetBackdropBorderColor(unpack(COLOR.border)) end)
+    return f
+end
+
+-- Built like every other addon's minimap button (gold tracking ring), so it
+-- sits with them and button-collector addons can pick it up.
+local function CreateRound()
+    local f = CreateFrame("Button", "QuickInviteButton", Minimap)
+    f:SetSize(ROUND_SIZE, ROUND_SIZE)
+    f:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(20, 20)
+    bg:SetPoint("TOPLEFT", 7, -5)
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+
+    local icon = f:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(17, 17)
+    icon:SetPoint("TOPLEFT", 7, -6)
+    SetIcon(icon)
+
+    local ring = f:CreateTexture(nil, "OVERLAY")
+    ring:SetSize(53, 53)
+    ring:SetPoint("TOPLEFT")
+    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    f.count = f:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    f.count:SetDrawLayer("OVERLAY", 7)
+    f.count:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+
+    Wire(f, DragRound)
+    return f
 end
 
 ---------------------------------------------------------------------------
@@ -584,13 +702,24 @@ SLASH_QUICKINVITE1 = "/qi"
 SLASH_QUICKINVITE2 = "/quickinvite"
 SlashCmdList.QUICKINVITE = function(msg)
     if not button then return end
-    local cmd = (msg or ""):lower():match("^%s*(%S*)")
+    local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
     if cmd == "" then
         TogglePinned()
-    elseif cmd == "reset" then
-        db.x, db.y, db.hidden = nil, nil, false
+    elseif cmd == "style" or cmd == "tab" or cmd == "button" then
+        local want = cmd == "style" and arg or cmd
+        if want ~= "tab" and want ~= "button" then
+            want = db.style == "tab" and "button" or "tab" -- plain /qi style switches
+        end
+        db.style = want
+        panel:Hide()
         PlaceButton()
-        Print("Button moved back next to the minimap.")
+        UpdateCount()
+        Print(want == "tab" and "Using the square tab on the minimap's edge."
+            or "Using a round minimap button. /qi style tab switches back.")
+    elseif cmd == "reset" then
+        db.edge, db.offset, db.angle, db.hidden = DEFAULTS.edge, DEFAULTS.offset, DEFAULTS.angle, false
+        PlaceButton()
+        Print("Button moved back to the bottom-left of the minimap.")
     elseif cmd == "hide" then
         db.hidden = true
         panel:Hide()
@@ -600,7 +729,7 @@ SlashCmdList.QUICKINVITE = function(msg)
         db.hidden = false
         PlaceButton()
     else
-        Print("/qi  open the list   /qi reset  move the button back   /qi hide | show")
+        Print("/qi  open the list   /qi style tab | button   /qi reset   /qi hide | show")
     end
 end
 
@@ -622,8 +751,11 @@ events:SetScript("OnEvent", function(self, event)
     for k, v in pairs(DEFAULTS) do
         if db[k] == nil then db[k] = v end
     end
+    db.x, db.y = nil, nil -- v1.0.0 saved a free position; the tab now snaps to an edge
     CreatePanel()
-    CreateButton()
+    launchers.tab = CreateTab()
+    launchers.button = CreateRound()
+    PlaceButton()
     -- Some of these don't exist on every client; registering an unknown
     -- event errors, so try each one.
     for _, e in ipairs(REFRESH_EVENTS) do pcall(self.RegisterEvent, self, e) end
@@ -637,3 +769,4 @@ ns.BuildEntries = BuildEntries
 ns.rows = rows
 ns.GetPanel = function() return panel end
 ns.GetButton = function() return button end
+ns.launchers = launchers

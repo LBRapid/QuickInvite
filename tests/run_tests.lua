@@ -39,6 +39,8 @@ function Methods.SetSize(self, w, h) self._w, self._h = w, h end
 function Methods.GetEffectiveScale() return 1 end
 function Methods.GetFrameLevel() return 1 end
 function Methods.GetCenter(self) return self._cx, self._cy end
+function Methods.GetLeft(self) return self._cx and self._cx - self:GetWidth() / 2 end
+function Methods.GetBottom(self) return self._cy and self._cy - self:GetHeight() / 2 end
 function Methods.RegisterEvent(self, e) self._events[e] = true end
 function Methods.CreateTexture() return newObj("Texture") end
 function Methods.CreateFontString() return newObj("FontString") end
@@ -61,6 +63,8 @@ GameTooltip.lines = {}
 function GameTooltip:AddLine(t) self.lines[#self.lines + 1] = t end
 function GameTooltip:SetOwner() self.lines = {} end
 UISpecialFrames = {}
+local cursor = { 0, 0 }
+function GetCursorPosition() return cursor[1], cursor[2] end
 SlashCmdList = {}
 
 ---------------------------------------------------------------------------
@@ -173,7 +177,7 @@ local function shownRows()
   return out
 end
 
-local function hover() button._scripts.OnEnter(button) end
+local function hover() button = ns.GetButton(); button._scripts.OnEnter(button) end
 local function rowFor(display)
   for _, r in ipairs(ns.rows) do
     if r._shown and r.entry and r.entry.display == display then return r end
@@ -181,12 +185,13 @@ local function rowFor(display)
   error("no row for " .. display)
 end
 
-test("button defaults to the bottom-left edge of the minimap", function()
+test("defaults to a small tab on the minimap's left edge, at the bottom", function()
+  eq(button, ns.launchers.tab)
+  assert(button:IsShown(), "tab shown")
+  assert(not ns.launchers.button:IsShown(), "round button hidden")
   local p = button._points[1]
-  eq(p[1], "CENTER"); eq(p[2], Minimap)
-  assert(p[4] < 0 and p[4] >= -70, "x should be inside the left edge, got " .. p[4])
-  assert(p[5] < 0 and p[5] >= -70, "y should be in the bottom half, got " .. p[5])
-  eq(button._w, 18, "button size")
+  eq(p[1], "BOTTOMRIGHT"); eq(p[2], Minimap); eq(p[3], "BOTTOMLEFT"); eq(p[4], 0); eq(p[5], 0)
+  eq(button._w, 18, "tab size")
 end)
 
 test("guild first, then friends, deduped, sorted, self/offline/mobile skipped", function()
@@ -270,12 +275,57 @@ test("list hides after the mouse leaves, unless pinned", function()
   assert(not panel:IsShown(), "second click closes")
 end)
 
-test("dragging saves the new offset from the minimap", function()
-  button._cx, button._cy = 1730, 1000
+-- Minimap is 140x140 centered at (1800, 960): left 1730, bottom 890.
+local function drag(x, y)
+  button._scripts.OnDragStart(button)
+  cursor[1], cursor[2] = x, y
+  button._scripts.OnUpdate(button, 0.01)
   button._scripts.OnDragStop(button)
-  eq(QuickInviteDB.x, -70); eq(QuickInviteDB.y, 40)
+end
+
+test("dragging the tab slides it along the nearest edge", function()
   SlashCmdList.QUICKINVITE("reset")
-  eq(QuickInviteDB.x, nil)
+  drag(1725, 960)                     -- just left of the left edge, halfway up
+  eq(QuickInviteDB.edge, "LEFT"); eq(QuickInviteDB.offset, 61)
+  drag(1800, 1035)                    -- above the top edge, centered
+  eq(QuickInviteDB.edge, "TOP"); eq(QuickInviteDB.offset, 61)
+  local p = button._points[1]
+  eq(p[1], "BOTTOMLEFT"); eq(p[3], "TOPLEFT"); eq(p[4], 61)
+  drag(1700, 850)                     -- past the bottom-left corner: clamps to the end
+  eq(QuickInviteDB.offset, 0)
+  SlashCmdList.QUICKINVITE("reset")
+  eq(QuickInviteDB.edge, "LEFT"); eq(QuickInviteDB.offset, 0)
+end)
+
+test("/qi style button switches to a round minimap button on the rim", function()
+  SlashCmdList.QUICKINVITE("style button")
+  button = ns.GetButton()
+  eq(button, ns.launchers.button)
+  assert(not ns.launchers.tab:IsShown(), "tab hidden")
+  local p = button._points[1]
+  eq(p[1], "CENTER")
+  -- 225 degrees, radius 70 + 5: bottom-left of the rim
+  assert(math.abs(p[4] + 53.03) < 0.01 and math.abs(p[5] + 53.03) < 0.01, p[4] .. "," .. p[5])
+  drag(1800, 1100)                    -- straight above the center
+  eq(QuickInviteDB.angle, 90)
+  hover()
+  assert(panel:IsShown(), "round button opens the list too")
+  SlashCmdList.QUICKINVITE("style")   -- plain /qi style switches back
+  button = ns.GetButton()
+  eq(button, ns.launchers.tab)
+  eq(QuickInviteDB.style, "tab")
+end)
+
+test("a square minimap puts the round button on its sides", function()
+  SlashCmdList.QUICKINVITE("style button")
+  button = ns.GetButton()
+  GetMinimapShape = function() return "SQUARE" end
+  SlashCmdList.QUICKINVITE("reset")
+  local p = button._points[1]
+  eq(p[4], -75); eq(p[5], -75)        -- the bottom-left corner
+  GetMinimapShape = nil
+  SlashCmdList.QUICKINVITE("style tab")
+  button = ns.GetButton()
 end)
 
 test("tooltip offers invite and whisper", function()

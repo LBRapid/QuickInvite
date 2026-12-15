@@ -4,6 +4,17 @@ Each release's section below becomes its GitHub release notes, which WowUp
 shows as the changelog. Add a new `## vX.Y.Z` section at the top before
 tagging.
 
+## v1.1.0
+
+- New `/qi style` setting: keep the tiny square tab attached to the
+  minimap's edge (the default), or switch to a classic round minimap button
+  with `/qi style button`.
+- Dragging the tab now slides it along the minimap's edges so it always
+  stays attached. The round button drags around the rim, and follows the
+  sides if your UI uses a square minimap.
+- If you moved the button in v1.0.0, it starts back at the bottom-left of
+  the minimap.
+
 ## v1.0.0
 
 - A small social button on the bottom-left edge of the minimap, showing how

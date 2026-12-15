@@ -1,8 +1,10 @@
 # QuickInvite
 
 A small social button on the edge of the minimap for World of Warcraft:
-Forever. Hover it to see who's online, with your guild first and friends below,
-and click a name to invite that player to your group.
+Forever: a tiny square tab attached to the minimap, or a classic round
+minimap button if you prefer. Hover it to see who's online, with your guild
+first and friends below, and click a name to invite that player to your
+group.
 
 ## Install
 
@@ -31,15 +33,20 @@ AddOns**.
 
 ## Usage
 
-The button starts in the bottom-left corner of the minimap. The number on
-it shows how many guild members and friends are online.
+The button starts as a tiny square tab attached to the minimap's left edge,
+at the bottom. The number on it shows how many guild members and friends
+are online.
+
+Prefer a regular minimap button? `/qi style button` switches to a round
+button on the minimap's rim, and `/qi style tab` switches back.
 
 | Do this | To |
 | --- | --- |
 | Hover the button | See who's online |
 | Click the button | Keep the list open (click again, or press Esc, to close it) |
 | Right-click the button | Open the Social window |
-| Drag the button | Move it anywhere (it stays attached to the minimap) |
+| Drag the tab | Slide it along any edge of the minimap |
+| Drag the round button | Move it around the minimap's rim |
 | Click a name | Invite that player to your group |
 | Right-click a name | Whisper them |
 | Mouse wheel over the list | Scroll when there are more than 24 rows |
@@ -59,6 +66,8 @@ Hover a name for their level, class, zone, guild rank and note.
 ### Slash commands
 
 - `/qi`: open or close the list
+- `/qi style tab` / `/qi style button`: square tab on the minimap's edge,
+  or a round minimap button (`/qi style` on its own switches between them)
 - `/qi reset`: move the button back to the bottom-left of the minimap
 - `/qi hide` / `/qi show`: hide or show the button (`/qi` still opens the
   list)
