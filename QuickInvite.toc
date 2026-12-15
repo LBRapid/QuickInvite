@@ -1,0 +1,10 @@
+## Interface: 16001, 120001, 120000
+## Title: QuickInvite
+## Notes: A small social button beside the minimap: hover it to see who's online (guild first, then friends) and click a name to invite them.
+## Version: @project-version@
+## Category: Social
+## SavedVariables: QuickInviteDB
+## IconTexture: Interface\FriendsFrame\UI-Toast-FriendOnlineIcon
+## AddonCompartmentFunc: QuickInvite_OnAddonCompartmentClick
+
+QuickInvite.lua
