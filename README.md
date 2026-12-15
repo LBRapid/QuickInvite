@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="media/logo.png" alt="QuickInvite logo: a minimap with a small tab on its edge showing two people and a green plus" width="200">
+</p>
+
 # QuickInvite
 
 A small social button on the edge of the minimap for World of Warcraft:
@@ -82,6 +86,21 @@ Tests run the addon against a small fake WoW API:
 ```bash
 luajit tests/run_tests.lua
 ```
+
+The logo lives in `media/`: `logo.svg` is the source, and `logo.png`
+(1024×1024) and `logo-400.png` (400×400) are rendered from it for the
+CurseForge project page. After editing the SVG, re-render them with:
+
+```bash
+rsvg-convert -w 1024 -h 1024 media/logo.svg -o media/logo.png
+```
+
+```bash
+rsvg-convert -w 400 -h 400 media/logo.svg -o media/logo-400.png
+```
+
+These aren't part of the addon; the release zip only contains the `.toc`
+and `.lua`.
 
 To release, add a `## vX.Y.Z` section to `CHANGELOG.md` and push a matching
 tag. The GitHub workflow builds the zip and publishes the release.
